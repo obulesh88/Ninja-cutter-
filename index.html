@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Fruit Circle Knife Throw</title>
+<style>
+    body { margin: 0; background: #111; color: #fff; font-family: sans-serif; overflow: hidden; }
+    canvas { display: block; }
+    #score, #timer { position: absolute; top: 10px; font-size: 18px; }
+    #score { left: 10px; }
+    #timer { right: 10px; }
+</style>
+</head>
+<body>
+<div id="score">Score: 0</div>
+<div id="timer">Time: 60</div>
+<canvas id="game"></canvas>
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+let W = window.innerWidth;
+let H = window.innerHeight;
+canvas.width = W;
+canvas.height = H;
+
+window.addEventListener("resize", () => {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W;
+    canvas.height = H;
+});
+
+const fruits = ["🍓", "🍑", "🍒", "🌶️", "🍅"];
+const knivesEmoji = ["🗡️", "🔪"];
+let fruitObjects = [];
+const fruitCount = 8;
+const fruitRadius = 25;
+const circleRadius = 150;
+const rotationSpeed = 1.2;
+let rotationAngle = 0;
+
+let knives = [];
+let score = 0;
+let timeLeft = 60; // seconds
+let gameOver = false;
+
+const player = { x: W / 2, y: H - 80 };
+
+function createFruits() {
+    fruitObjects = [];
+    for (let i = 0; i < fruitCount; i++) {
+        fruitObjects.push({
+            type: fruits[Math.floor(Math.random() * fruits.length)],
+            angle: (i / fruitCount) * Math.PI * 2,
+            hit: false
+        });
+    }
+}
+createFruits();
+
+function throwKnife(targetX, targetY) {
+    if (gameOver) return;
+    const dx = targetX - player.x;
+    const dy = targetY - player.y;
+    const len = Math.hypot(dx, dy);
+    const speed = 1400;
+    knives.push({
+        x: player.x,
+        y: player.y,
+        vx: (dx / len) * speed,
+        vy: (dy / len) * speed,
+        icon: knivesEmoji[Math.floor(Math.random() * knivesEmoji.length)]
+    });
+}
+
+canvas.addEventListener("click", e => {
+    throwKnife(e.clientX, e.clientY);
+});
+
+function update(dt) {
+    if (gameOver) return;
+    rotationAngle += rotationSpeed * dt;
+
+    knives.forEach(k => {
+        k.x += k.vx * dt;
+        k.y += k.vy * dt;
+    });
+    knives = knives.filter(k => k.x > 0 && k.x < W && k.y > 0 && k.y < H);
+
+    // Collision detection
+    let allHit = true;
+    fruitObjects.forEach(f => {
+        if (f.hit) return;
+        allHit = false;
+        const fx = W / 2 + Math.cos(f.angle + rotationAngle) * circleRadius;
+        const fy = H / 2 + Math.sin(f.angle + rotationAngle) * circleRadius;
+        knives.forEach(k => {
+            const dist = Math.hypot(k.x - fx, k.y - fy);
+            if (dist < fruitRadius) {
+                f.hit = true;
+                score += 10;
+                document.getElementById("score").textContent = `Score: ${score}`;
+            }
+        });
+    });
+
+    // If all fruits are hit, refill
+    if (allHit) {
+        createFruits();
+    }
+}
+
+function draw() {
+    ctx.clearRect(0, 0, W, H);
+
+    // Draw fruits
+    fruitObjects.forEach(f => {
+        if (!f.hit) {
+            const fx = W / 2 + Math.cos(f.angle + rotationAngle) * circleRadius;
+            const fy = H / 2 + Math.sin(f.angle + rotationAngle) * circleRadius;
+            ctx.font = `${fruitRadius * 2}px serif`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(f.type, fx, fy);
+        }
+    });
+
+    // Draw knives
+    ctx.font = "28px serif";
+    knives.forEach(k => {
+        ctx.fillText(k.icon, k.x, k.y);
+    });
+
+    // Draw player
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, 15, 0, Math.PI * 2);
+    ctx.fill();
+}
+
+let lastTime = performance.now();
+function gameLoop(time) {
+    let dt = (time - lastTime) / 1000;
+    lastTime = time;
+    update(dt);
+    draw();
+    if (!gameOver) {
+        requestAnimationFrame(gameLoop);
+    }
+}
+gameLoop(lastTime);
+
+// Timer countdown
+let timerInterval = setInterval(() => {
+    if (timeLeft > 0) {
+        timeLeft--;
+        document.getElementById("timer").textContent = `Time: ${timeLeft}`;
+    } else {
+        gameOver = true;
+        clearInterval(timerInterval);
+        ctx.fillStyle = "red";
+        ctx.font = "40px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("Time's Up! Final Score: " + score, W / 2, H / 2);
+    }
+}, 1000);
+</script>
+</body>
+</html>
